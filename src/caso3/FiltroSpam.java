@@ -10,9 +10,11 @@ public class FiltroSpam extends Thread {
     private final Counter contFin;
     private final int totalClientes;
     private final Random rnd = new Random();
+    private final int cuarentenaMin;
+    private final int cuarentenaMax;
 
     public FiltroSpam(int id, BuzonLimitado entrada, BuzonIlimitado cuarentena, BuzonLimitado entrega,
-                      Counter contInicio, Counter contFin, int totalClientes) {
+                      Counter contInicio, Counter contFin, int totalClientes, int cuarentenaMin, int cuarentenaMax) {
         super("FiltroSpam-" + id);
         this.buzonEntrada = entrada;
         this.buzonCuarentena = cuarentena;
@@ -20,6 +22,8 @@ public class FiltroSpam extends Thread {
         this.contInicio = contInicio;
         this.contFin = contFin;
         this.totalClientes = totalClientes;
+        this.cuarentenaMin = cuarentenaMin;
+        this.cuarentenaMax = cuarentenaMax;
     }
 
     @Override
@@ -31,25 +35,26 @@ public class FiltroSpam extends Thread {
                 if (m.tipo == TipoMensaje.FIN) {
                     contFin.inc();
                     if (puedeEmitirFin()) {
-                        buzonEntrega.poner(new Mensaje(-1,0,false,TipoMensaje.FIN));
                         buzonCuarentena.poner(new Mensaje(-1,0,false,TipoMensaje.FIN));
                     }
                     continue;
                 }
                 if (m.esSpam) {
-                    m.tiempoCuarentena = 10 + rnd.nextInt(11); // 10..20 s
+                    int rango = Math.max(0, (cuarentenaMax - cuarentenaMin));
+                    m.tiempoCuarentena = cuarentenaMin + (rango == 0 ? 0 : rnd.nextInt(rango + 1));
                     buzonCuarentena.poner(m);
                 } else {
                     buzonEntrega.poner(m);
                 }
             }
         } catch (InterruptedException e) {
-            interrupt();
+            return; // terminar hilo cuando sea interrumpido
         }
     }
 
     private boolean puedeEmitirFin() {
-        return buzonEntrada.vacio() && buzonCuarentena.tamano() == 0 && contFin.get() >= totalClientes;
+        // Enviar FIN a Cuarentena cuando ya no entran más mensajes: entrada vacía y todos los FIN recibidos.
+        return buzonEntrada.vacio() && contFin.get() >= totalClientes;
     }
 }
 

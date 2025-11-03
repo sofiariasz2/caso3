@@ -1,0 +1,9 @@
+num_clients=3
+messages_per_client=8
+num_spam_filters=2
+num_delivery_servers=2
+inbox_capacity=10
+outbox_capacity=10
+quarantine_min_seconds=10
+quarantine_max_seconds=20
+

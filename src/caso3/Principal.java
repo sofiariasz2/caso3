@@ -21,16 +21,22 @@ public class Principal {
         Counter cFin = new Counter();
         Counter cEntregados = new Counter();
 
-        List<Thread> hilos = new ArrayList<>();
+        int qMin = cfg.getOrDefault("quarantine_min_seconds", 10);
+        int qMax = cfg.getOrDefault("quarantine_max_seconds", 20);
+
+        List<FiltroSpam> filtros = new ArrayList<>();
         for (int i = 0; i < cfg.get("num_spam_filters"); i++) {
-            hilos.add(new FiltroSpam(i + 1, inbox, cuarentena, outbox, cInicio, cFin, cfg.get("num_clients")));
+            filtros.add(new FiltroSpam(i + 1, inbox, cuarentena, outbox, cInicio, cFin, cfg.get("num_clients"), qMin, qMax));
         }
         ManejadorCuarentena manejador = new ManejadorCuarentena(cuarentena, outbox);
+        List<Thread> hilos = new ArrayList<>();
         hilos.add(manejador);
         for (int i = 0; i < cfg.get("num_delivery_servers"); i++) {
             hilos.add(new ServidorEntrega(i + 1, outbox, cEntregados));
         }
+        for (FiltroSpam f : filtros) f.start();
         for (Thread t : hilos) t.start();
+        
 
         List<Cliente> clientes = new ArrayList<>();
         for (int i = 0; i < cfg.get("num_clients"); i++) {
@@ -45,6 +51,8 @@ public class Principal {
             outbox.poner(new Mensaje(-1,0,false,TipoMensaje.FIN));
         }
         for (Thread t : hilos) t.join();
+        // detener filtros si aún siguen a la espera
+        for (FiltroSpam f : filtros) f.interrupt();
 
         System.out.println();
         System.out.println("Resultados:");

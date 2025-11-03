@@ -18,7 +18,7 @@ public class ServidorEntrega extends Thread {
         try {
             while (true) {
                 Mensaje m = buzonEntrega.tomar();
-                if (m.tipo == TipoMensaje.FIN) break;
+                if (m.tipo == TipoMensaje.FIN) { break; }
                 Thread.sleep(50 + rnd.nextInt(150));
                 entregados.inc();
             }
